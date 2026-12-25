@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fait Maison – Entretien</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#2f6b4f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#f6f4ee;--card:#fff;--txt:#1f2a24;--mut:#66706a;--acc:#2f6b4f;--line:#ddd9ce;--warn:#fdf0d5}
+@media(prefers-color-scheme:dark){:root{--bg:#141a17;--card:#1e2622;--txt:#e8ece9;--mut:#9aa59f;--acc:#6fbf95;--line:#333d37;--warn:#3a321c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.5 system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:720px;margin:auto;padding:16px}
+h1{font-size:1.5rem;margin:8px 0}
+input{width:100%;padding:12px;font:inherit;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--txt)}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+button{font:inherit;padding:6px 14px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--txt);cursor:pointer}
+button[aria-pressed=true]{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
+summary{cursor:pointer;font-weight:600}
+small{color:var(--mut);display:block;font-weight:400}
+.warn{background:var(--warn);border-radius:8px;padding:8px 10px}
+footer{color:var(--mut);font-size:.9rem;margin-top:24px}
+</style>
+</head>
+<body>
+<main>
+<h1>Fait Maison</h1>
+<input id="q" type="search" placeholder="Chercher : calcaire, pucerons, vitres…" aria-label="Chercher">
+<nav id="cats"></nav>
+<p id="count"></p>
+<div id="list"></div>
+<footer>
+<p><strong>Sécurité :</strong> ne mélangez jamais la javel avec un autre produit. Étiquetez vos flacons (nom et date), n'utilisez pas de bouteilles alimentaires, rangez hors de portée des enfants et des animaux. Faites un essai sur une petite zone. En cas d'intoxication : centre antipoison, ou 15 / 112 en urgence.</p>
+</footer>
+</main>
+<script>
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+let data=[],cat='Tout',favs=[];
+try{favs=JSON.parse(localStorage.getItem('favs'))||[]}catch(e){}
+const el=(t,txt,cls)=>{const n=document.createElement(t);if(txt)n.textContent=txt;if(cls)n.className=cls;return n};
+function nav(){
+  cats.replaceChildren(...['Tout','Favoris',...new Set(data.map(r=>r.c))].map(c=>{
+    const b=el('button',c);b.setAttribute('aria-pressed',c===cat);b.onclick=()=>{cat=c;nav();render()};return b}));
+}
+function render(){
+  const s=norm(q.value.trim());
+  const found=data.filter(r=>(cat==='Tout'||(cat==='Favoris'?favs.includes(r.n):r.c===cat))&&norm([r.n,r.c,r.z,...r.i].join(' ')).includes(s));
+  count.textContent=found.length+' recette(s)';
+  list.replaceChildren(...found.map(r=>{
+    const d=el('details'),h=el('summary',r.n);h.append(el('small',r.c+' · '+r.z));d.append(h);
+    const u=el('ul');r.i.forEach(x=>u.append(el('li',x)));
+    const o=el('ol');r.e.forEach(x=>o.append(el('li',x)));
+    d.append(el('h3','Ingrédients'),u,el('h3','Préparation et usage'),o);
+    if(r.k)d.append(el('p','Conservation : '+r.k));
+    if(r.a)d.append(el('p','⚠️ '+r.a,'warn'));
+    const f=el('button'),lab=()=>f.textContent=favs.includes(r.n)?'★ Retirer des favoris':'☆ Ajouter aux favoris';
+    lab();f.onclick=()=>{favs=favs.includes(r.n)?favs.filter(x=>x!==r.n):[...favs,r.n];try{localStorage.setItem('favs',JSON.stringify(favs))}catch(e){}lab();if(cat==='Favoris')render()};
+    d.append(f);return d}));
+}
+async function load(){
+  try{const t=await(await fetch('recettes.json',{cache:'no-cache'})).json();
+    if(JSON.stringify(t)!==JSON.stringify(data)){data=t;nav();render()}
+  }catch(e){if(!data.length)count.textContent='Connectez-vous à internet pour le premier chargement.'}
+}
+q.oninput=render;
+load();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
